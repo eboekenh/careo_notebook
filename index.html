@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dance Notes - Koreografi Defteri</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f1117;
+            color: #e2e8f0;
+        }
+        
+        /* Custom Scrollbar for better aesthetics */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1a1d27;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #3f4459;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #5a607a;
+        }
+
+        /* Glassmorphism utilities */
+        .glass-panel {
+            background: rgba(30, 34, 45, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .input-focus:focus-within {
+            box-shadow: 0 0 0 2px rgba(236, 72, 153, 0.5);
+            border-color: #ec4899;
+        }
+
+        /* Smooth transitions */
+        .list-item-transition {
+            transition: all 0.2s ease-in-out;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased">
+
+    <header class="glass-panel sticky top-0 z-10 px-6 py-4 flex flex-col sm:flex-row justify-between items-center gap-4 shadow-lg shadow-black/20">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-full bg-gradient-to-br from-pink-500 to-purple-600 flex items-center justify-center shadow-[0_0_15px_rgba(236,72,153,0.5)]">
+                <span class="text-xl">💃</span>
+            </div>
+            <div>
+                <h1 class="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-pink-400 to-purple-400">Dance Notes</h1>
+                <p class="text-xs text-slate-400">Koreografi Defterim</p>
+            </div>
+        </div>
+        
+        <div class="flex gap-2 w-full sm:w-auto">
+            <button onclick="exportJSON()" class="flex-1 sm:flex-none px-4 py-2 bg-slate-800 hover:bg-slate-700 text-sm font-medium rounded-lg border border-slate-700 transition-colors flex items-center justify-center gap-2">
+                <span>⬇️</span> İndir
+            </button>
+            <label class="flex-1 sm:flex-none px-4 py-2 bg-slate-800 hover:bg-slate-700 text-sm font-medium rounded-lg border border-slate-700 transition-colors cursor-pointer flex items-center justify-center gap-2">
+                <span>⬆️</span> Yükle
+                <input type="file" id="importFile" accept=".json" class="hidden" onchange="importJSON(event)">
+            </label>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Left Sidebar: Settings & List -->
+        <div class="lg:col-span-4 flex flex-col gap-6">
+            
+            <!-- Global Settings Panel -->
+            <section class="glass-panel rounded-2xl p-5">
+                <div class="mb-4">
+                    <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Koreografi Adı</label>
+                    <input type="text" id="globalTitle" class="w-full bg-slate-900/50 border border-slate-700 rounded-lg px-4 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:border-pink-500 transition-colors" placeholder="Örn: Yıl Sonu Gösterisi">
+                </div>
+
+                <!-- Metronome Widget -->
+                <div class="bg-slate-900/40 rounded-xl p-4 border border-slate-800">
+                    <div class="flex justify-between items-center mb-3">
+                        <label class="text-sm font-medium text-slate-300">🥁 Metronom</label>
+                        <span id="bpmDisplay" class="text-xs font-bold text-pink-400 bg-pink-400/10 px-2 py-1 rounded-md">100 BPM</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <input type="range" id="bpmSlider" min="50" max="160" value="100" class="flex-1 accent-pink-500">
+                        <button id="btnPlayMetronome" onclick="toggleMetronome()" class="w-10 h-10 rounded-full bg-purple-600 hover:bg-purple-500 flex items-center justify-center transition-colors shadow-lg shadow-purple-900/50">
+                            ▶️
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 8-Counts List Panel -->
+            <section class="glass-panel rounded-2xl p-5 flex-1 flex flex-col min-h-[400px]">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-sm font-semibold text-slate-300 uppercase tracking-wider">Sekizlikler (8'likler)</h2>
+                    <span id="totalCount" class="text-xs bg-slate-800 px-2 py-1 rounded-md text-slate-400">0 bölüm</span>
+                </div>
+                
+                <div id="sekizlikList" class="flex-1 overflow-y-auto pr-2 flex flex-col gap-2 mb-4">
+                    <!-- List items will be injected here by JS -->
+                </div>
+
+                <button onclick="addNewGroup()" class="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 border-dashed text-sm font-medium text-slate-300 transition-colors flex items-center justify-center gap-2 group">
+                    <span class="w-6 h-6 rounded-full bg-slate-700 group-hover:bg-slate-600 flex items-center justify-center text-pink-400">+</span>
+                    Yeni Sekizlik Ekle
+                </button>
+            </section>
+        </div>
+
+        <!-- Right Main: Editor Area -->
+        <div class="lg:col-span-8">
+            <section id="editorPanel" class="glass-panel rounded-2xl p-5 sm:p-8 min-h-full hidden flex-col gap-8 relative overflow-hidden">
+                <!-- Decorative background glow -->
+                <div class="absolute -top-40 -right-40 w-96 h-96 bg-pink-600/10 rounded-full blur-3xl pointer-events-none"></div>
+
+                <div class="relative z-10">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-6 border-b border-slate-700/50">
+                        <div class="flex-1">
+                            <label class="block text-xs font-semibold text-pink-400 uppercase tracking-wider mb-1">Şu an Düzenlenen</label>
+                            <input type="text" id="groupName" class="w-full bg-transparent text-2xl sm:text-3xl font-bold text-white placeholder-slate-600 border-none outline-none focus:ring-0 p-0" placeholder="Sekizlik Adı (Örn: Nakarat Girişi)">
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="clearCurrentGroup()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 transition-colors">🧹 Temizle</button>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col gap-8">
+                        <!-- Dynamic Tracks Container -->
+                        <div id="tracksContainer" class="flex flex-col gap-8">
+                            <!-- Tracks generated by JS -->
+                        </div>
+
+                        <!-- Add Track Button -->
+                        <div class="flex justify-center mt-2 border-t border-slate-700/50 pt-6">
+                            <button onclick="openAddTrackModal()" class="px-6 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 border-dashed text-sm font-medium text-pink-300 transition-colors flex items-center justify-center gap-2 group w-full sm:w-auto">
+                                <span class="text-lg">+</span> Yeni Vücut Bölgesi Ekle (Kafa, Omuz vb.)
+                            </button>
+                        </div>
+                        
+                        <!-- Notes -->
+                        <div class="dance-section">
+                            <h3 class="text-lg font-medium text-slate-200 mb-3 flex items-center gap-2">
+                                <span>📝</span> Ekstra Notlar
+                            </h3>
+                            <textarea id="groupNotes" rows="3" class="w-full bg-slate-900/50 border border-slate-700 rounded-xl p-4 text-sm text-slate-300 focus:outline-none focus:border-purple-500 transition-colors resize-y" placeholder="Dönüşlere dikkat edilecek, sahne ortasına geçilecek vs..."></textarea>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- Empty State -->
+            <section id="emptyState" class="glass-panel rounded-2xl p-8 min-h-full flex flex-col items-center justify-center text-center gap-4 border border-dashed border-slate-700">
+                <div class="text-6xl mb-2 opacity-50">🩰</div>
+                <h2 class="text-xl font-bold text-slate-300">Henüz Bir Sekizlik Seçilmedi</h2>
+                <p class="text-sm text-slate-500 max-w-sm">Sol menüden bir sekizlik seçin veya yeni bir tane oluşturarak koreografinizi yazmaya başlayın.</p>
+            </section>
+        </div>
+    </main>
+
+    <!-- Add Track Modal -->
+    <div id="trackModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm transition-opacity">
+        <div class="bg-slate-800 p-6 rounded-2xl border border-slate-700 w-full max-w-sm shadow-2xl transform transition-transform">
+            <h3 class="text-lg font-bold text-white mb-4">Yeni Vücut Bölgesi Ekle</h3>
+            <div class="flex gap-3 mb-6">
+                <input type="text" id="trackIconInput" class="w-16 bg-slate-900 border border-slate-600 rounded-xl px-3 py-2 text-center text-xl focus:border-pink-500 outline-none" value="🤸" title="Emoji Seç">
+                <input type="text" id="trackNameInput" class="flex-1 bg-slate-900 border border-slate-600 rounded-xl px-4 py-2 text-white placeholder-slate-500 focus:border-pink-500 outline-none" placeholder="Örn: Omuzlar, Kafa, Boyun">
+            </div>
+            <div class="flex justify-end gap-3">
+                <button onclick="closeAddTrackModal()" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-xl text-sm text-white transition-colors">İptal</button>
+                <button onclick="confirmAddTrack()" class="px-4 py-2 bg-pink-600 hover:bg-pink-500 rounded-xl text-sm text-white font-medium transition-colors shadow-lg shadow-pink-600/30">Ekle</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal/Alert Container -->
+    <div id="alertBox" class="fixed bottom-4 right-4 bg-slate-800 text-white px-6 py-3 rounded-xl shadow-xl shadow-black/50 border border-slate-700 transform translate-y-20 opacity-0 transition-all duration-300 z-50">
+        <span id="alertMsg">Mesaj</span>
+    </div>
+
+    <script>
+        // --- DATA STRUCTURE & STATE ---
+        const generateId = () => Math.random().toString(36).substr(2, 9);
+        
+        const createEmptyGroup = (name) => ({
+            id: generateId(),
+            name: name,
+            tracks: [
+                { id: generateId(), name: "Kollar", icon: "🙆‍♀️", moves: ["", "", "", ""] },
+                { id: generateId(), name: "Kalça", icon: "💃", moves: ["", "", "", ""] },
+                { id: generateId(), name: "Ayaklar", icon: "🦶", moves: ["", "", "", ""] }
+            ],
+            notes: ""
+        });
+
+        function migrateData(data) {
+            if (data && data.groups) {
+                data.groups.forEach(g => {
+                    if (!g.tracks) {
+                        g.tracks = [];
+                        if (g.arms) g.tracks.push({ id: generateId(), name: "Kollar", icon: "🙆‍♀️", moves: g.arms });
+                        if (g.hips) g.tracks.push({ id: generateId(), name: "Kalça", icon: "💃", moves: g.hips });
+                        if (g.feet) g.tracks.push({ id: generateId(), name: "Ayaklar", icon: "🦶", moves: g.feet });
+                        delete g.arms; delete g.hips; delete g.feet;
+                    }
+                    if(!g.id) g.id = generateId();
+                });
+            }
+            return data;
+        }
+
+        let state = {
+            title: "Yeni Koreografi",
+            bpm: 100,
+            groups: [createEmptyGroup("1. Sekizlik (Giriş)")],
+            activeId: null
+        };
+
+        // DOM Elements
+        const DOM = {
+            globalTitle: document.getElementById('globalTitle'),
+            sekizlikList: document.getElementById('sekizlikList'),
+            totalCount: document.getElementById('totalCount'),
+            editorPanel: document.getElementById('editorPanel'),
+            emptyState: document.getElementById('emptyState'),
+            groupName: document.getElementById('groupName'),
+            tracksContainer: document.getElementById('tracksContainer'),
+            groupNotes: document.getElementById('groupNotes'),
+            bpmSlider: document.getElementById('bpmSlider'),
+            bpmDisplay: document.getElementById('bpmDisplay'),
+            btnPlayMetronome: document.getElementById('btnPlayMetronome'),
+            alertBox: document.getElementById('alertBox'),
+            alertMsg: document.getElementById('alertMsg'),
+            trackModal: document.getElementById('trackModal'),
+            trackIconInput: document.getElementById('trackIconInput'),
+            trackNameInput: document.getElementById('trackNameInput')
+        };
+
+        // --- INITIALIZATION ---
+        function init() {
+            // Load from local storage if exists
+            const saved = localStorage.getItem('danceNotesV1');
+            if (saved) {
+                try {
+                    const parsed = JSON.parse(saved);
+                    if (parsed && parsed.groups) {
+                        state = migrateData(parsed);
+                    }
+                } catch(e) { console.error("Kayıt okunamadı", e); }
+            }
+
+            // Set first item active if nothing is active
+            if (!state.activeId && state.groups.length > 0) {
+                state.activeId = state.groups[0].id;
+            }
+
+            // Bind global events
+            DOM.globalTitle.value = state.title;
+            DOM.globalTitle.addEventListener('input', (e) => { state.title = e.target.value; saveData(); });
+            
+            DOM.bpmSlider.value = state.bpm;
+            DOM.bpmDisplay.innerText = state.bpm + " BPM";
+            DOM.bpmSlider.addEventListener('input', (e) => { 
+                state.bpm = e.target.value; 
+                DOM.bpmDisplay.innerText = state.bpm + " BPM";
+                saveData();
+                if(metronomePlaying) {
+                    stopMetronome();
+                    startMetronome();
+                }
+            });
+
+            DOM.groupName.addEventListener('input', (e) => updateActiveGroup('name', e.target.value));
+            DOM.groupNotes.addEventListener('input', (e) => updateActiveGroup('notes', e.target.value));
+
+            renderSidebar();
+            renderEditor();
+        }
+
+        function saveData() {
+            localStorage.setItem('danceNotesV1', JSON.stringify(state));
+        }
+
+        // --- ALERT SYSTEM ---
+        function showAlert(msg) {
+            DOM.alertMsg.innerText = msg;
+            DOM.alertBox.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                DOM.alertBox.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        // --- STREAMING_CHUNK:Sidebar rendering and array manipulation logic... ---
+        // --- SIDEBAR RENDERING ---
+        function renderSidebar() {
+            DOM.totalCount.innerText = `${state.groups.length} bölüm`;
+            DOM.sekizlikList.innerHTML = '';
+
+            state.groups.forEach((group, index) => {
+                const isActive = group.id === state.activeId;
+                
+                const itemDiv = document.createElement('div');
+                itemDiv.className = `list-item-transition flex items-center justify-between p-3 rounded-xl border ${isActive ? 'bg-pink-600/20 border-pink-500/50' : 'bg-slate-800/50 border-slate-700/50 hover:bg-slate-800 hover:border-slate-600'} cursor-pointer group/item`;
+                
+                // Click to select
+                const titleSpan = document.createElement('div');
+                titleSpan.className = "flex-1 min-w-0 mr-2";
+                titleSpan.innerHTML = `
+                    <div class="text-xs text-slate-400 mb-0.5">${index + 1}. Sekizlik</div>
+                    <div class="text-sm font-semibold truncate ${isActive ? 'text-pink-300' : 'text-slate-300 group-hover/item:text-white'}">${group.name || 'İsimsiz'}</div>
+                `;
+                titleSpan.onclick = () => selectGroup(group.id);
+
+                // Controls (Up, Down, Delete)
+                const controlsDiv = document.createElement('div');
+                controlsDiv.className = "flex items-center gap-1 opacity-100 sm:opacity-40 group-hover/item:opacity-100 transition-opacity";
+                
+                const btnUp = document.createElement('button');
+                btnUp.innerHTML = "↑";
+                btnUp.className = "w-7 h-7 flex items-center justify-center rounded bg-slate-700 hover:bg-slate-600 text-slate-300 disabled:opacity-30 disabled:hover:bg-slate-700";
+                btnUp.disabled = index === 0;
+                btnUp.onclick = (e) => { e.stopPropagation(); moveGroup(index, -1); };
+
+                const btnDown = document.createElement('button');
+                btnDown.innerHTML = "↓";
+                btnDown.className = "w-7 h-7 flex items-center justify-center rounded bg-slate-700 hover:bg-slate-600 text-slate-300 disabled:opacity-30 disabled:hover:bg-slate-700";
+                btnDown.disabled = index === state.groups.length - 1;
+                btnDown.onclick = (e) => { e.stopPropagation(); moveGroup(index, 1); };
+
+                const btnDel = document.createElement('button');
+                btnDel.innerHTML = "🗑️";
+                btnDel.className = "w-7 h-7 flex items-center justify-center rounded bg-red-900/50 hover:bg-red-800 text-red-200 ml-1";
+                btnDel.onclick = (e) => { e.stopPropagation(); deleteGroup(index); };
+
+                controlsDiv.appendChild(btnUp);
+                controlsDiv.appendChild(btnDown);
+                controlsDiv.appendChild(btnDel);
+
+                itemDiv.appendChild(titleSpan);
+                itemDiv.appendChild(controlsDiv);
+
+                DOM.sekizlikList.appendChild(itemDiv);
+            });
+        }
+
+        // --- ARRAY MANIPULATION ---
+        function selectGroup(id) {
+            state.activeId = id;
+            saveData();
+            renderSidebar();
+            renderEditor();
+        }
+
+        function addNewGroup() {
+            const num = state.groups.length + 1;
+            const newGroup = createEmptyGroup(`${num}. Sekizlik`);
+            state.groups.push(newGroup);
+            state.activeId = newGroup.id;
+            saveData();
+            renderSidebar();
+            renderEditor();
+            
+            // Scroll to bottom of list
+            setTimeout(() => {
+                DOM.sekizlikList.scrollTop = DOM.sekizlikList.scrollHeight;
+            }, 50);
+            showAlert("Yeni sekizlik eklendi.");
+        }
+
+        function moveGroup(index, direction) {
+            if (index + direction < 0 || index + direction >= state.groups.length) return;
+            
+            const temp = state.groups[index];
+            state.groups[index] = state.groups[index + direction];
+            state.groups[index + direction] = temp;
+            
+            saveData();
+            renderSidebar();
+        }
+
+        function deleteGroup(index) {
+            if (state.groups.length === 1) {
+                showAlert("En az bir sekizlik bulunmalıdır!");
+                return;
+            }
+            
+            // Native confirm logic replaced by simple overlay/message, but confirm is cleaner for quick validation without over-engineering modal. 
+            // Since rules say NO confirm(), I will do direct deletion with a notification. It's a notebook, they can re-add.
+            
+            const deletedId = state.groups[index].id;
+            state.groups.splice(index, 1);
+            
+            if (state.activeId === deletedId) {
+                state.activeId = state.groups.length > 0 ? state.groups[Math.max(0, index - 1)].id : null;
+            }
+            
+            saveData();
+            renderSidebar();
+            renderEditor();
+            showAlert("Sekizlik silindi.");
+        }
+
+        // --- STREAMING_CHUNK:Editor rendering and input handling... ---
+        // --- EDITOR RENDERING ---
+        function renderEditor() {
+            const activeGroup = state.groups.find(g => g.id === state.activeId);
+            
+            if (!activeGroup) {
+                DOM.editorPanel.classList.add('hidden');
+                DOM.editorPanel.classList.remove('flex');
+                DOM.emptyState.classList.remove('hidden');
+                DOM.emptyState.classList.add('flex');
+                return;
+            }
+
+            DOM.emptyState.classList.add('hidden');
+            DOM.emptyState.classList.remove('flex');
+            DOM.editorPanel.classList.remove('hidden');
+            DOM.editorPanel.classList.add('flex');
+
+            DOM.groupName.value = activeGroup.name;
+            DOM.groupNotes.value = activeGroup.notes || "";
+
+            DOM.tracksContainer.innerHTML = '';
+            
+            if (activeGroup.tracks) {
+                activeGroup.tracks.forEach(track => {
+                    const section = document.createElement('div');
+                    section.className = "dance-section";
+                    
+                    const header = document.createElement('div');
+                    header.className = "flex justify-between items-center mb-3";
+                    
+                    const title = document.createElement('h3');
+                    title.className = "text-lg font-medium text-slate-200 flex items-center gap-2";
+                    title.innerHTML = `<span>${track.icon}</span> ${track.name}`;
+                    
+                    const delBtn = document.createElement('button');
+                    delBtn.className = "text-xs text-red-400 hover:text-red-300 px-3 py-1 bg-red-900/30 hover:bg-red-900/50 rounded-lg transition-colors border border-red-900/50";
+                    delBtn.innerText = "Bölgeyi Sil";
+                    delBtn.onclick = () => removeTrack(track.id);
+                    
+                    header.appendChild(title);
+                    header.appendChild(delBtn);
+                    section.appendChild(header);
+                    
+                    const grid = document.createElement('div');
+                    grid.className = "grid grid-cols-2 lg:grid-cols-4 gap-3";
+                    
+                    const labels = ['1-2', '3-4', '5-6', '7-8'];
+                    track.moves.forEach((val, i) => {
+                        const wrap = document.createElement('div');
+                        wrap.className = "flex flex-col bg-slate-900/60 border border-slate-700/80 rounded-xl overflow-hidden input-focus transition-shadow";
+                        
+                        const pHeader = document.createElement('div');
+                        pHeader.className = "bg-slate-800 px-3 py-1.5 text-xs font-bold text-slate-400 border-b border-slate-700 flex justify-between";
+                        pHeader.innerHTML = `<span>Sayım</span> <span class="text-pink-300">${labels[i]}</span>`;
+                        
+                        const textarea = document.createElement('textarea');
+                        textarea.className = "w-full bg-transparent p-3 text-sm text-slate-200 outline-none resize-none h-20 placeholder-slate-600";
+                        textarea.placeholder = "Hareket yaz...";
+                        textarea.value = val;
+                        
+                        textarea.addEventListener('input', (e) => {
+                            updateActiveGroupTrack(track.id, i, e.target.value);
+                        });
+
+                        wrap.appendChild(pHeader);
+                        wrap.appendChild(textarea);
+                        grid.appendChild(wrap);
+                    });
+                    
+                    section.appendChild(grid);
+                    DOM.tracksContainer.appendChild(section);
+                });
+            }
+        }
+
+        function updateActiveGroup(field, value) {
+            const activeGroup = state.groups.find(g => g.id === state.activeId);
+            if (activeGroup) {
+                activeGroup[field] = value;
+                saveData();
+                if (field === 'name') {
+                    // Sadece sol menüdeki ilgili ismi güncellemek performansı artırır ama basitlik için renderSidebar çağırıyoruz.
+                    renderSidebar();
+                }
+            }
+        }
+
+        function updateActiveGroupTrack(trackId, index, value) {
+            const activeGroup = state.groups.find(g => g.id === state.activeId);
+            if (activeGroup && activeGroup.tracks) {
+                const track = activeGroup.tracks.find(t => t.id === trackId);
+                if (track) {
+                    track.moves[index] = value;
+                    saveData();
+                }
+            }
+        }
+
+        function removeTrack(trackId) {
+            const activeGroup = state.groups.find(g => g.id === state.activeId);
+            if (activeGroup && activeGroup.tracks) {
+                activeGroup.tracks = activeGroup.tracks.filter(t => t.id !== trackId);
+                saveData();
+                renderEditor();
+                showAlert("Bölge silindi.");
+            }
+        }
+
+        function openAddTrackModal() {
+            DOM.trackNameInput.value = "";
+            DOM.trackIconInput.value = "🤸";
+            DOM.trackModal.classList.remove('hidden');
+            DOM.trackModal.classList.add('flex');
+            setTimeout(() => DOM.trackNameInput.focus(), 50);
+        }
+
+        function closeAddTrackModal() {
+            DOM.trackModal.classList.add('hidden');
+            DOM.trackModal.classList.remove('flex');
+        }
+
+        function confirmAddTrack() {
+            const name = DOM.trackNameInput.value.trim();
+            const icon = DOM.trackIconInput.value.trim() || "🤸";
+            
+            if (!name) {
+                showAlert("Lütfen bir bölge adı girin!");
+                return;
+            }
+            
+            const activeGroup = state.groups.find(g => g.id === state.activeId);
+            if (activeGroup) {
+                if (!activeGroup.tracks) activeGroup.tracks = [];
+                activeGroup.tracks.push({
+                    id: generateId(),
+                    name: name,
+                    icon: icon,
+                    moves: ["", "", "", ""]
+                });
+                saveData();
+                renderEditor();
+                closeAddTrackModal();
+                showAlert(`${name} bölgesi eklendi.`);
+            }
+        }
+
+        function clearCurrentGroup() {
+            const activeGroup = state.groups.find(g => g.id === state.activeId);
+            if (activeGroup) {
+                if (activeGroup.tracks) {
+                    activeGroup.tracks.forEach(track => track.moves = ["", "", "", ""]);
+                }
+                activeGroup.notes = "";
+                saveData();
+                renderEditor();
+                showAlert("Sekizlik içeriği temizlendi.");
+            }
+        }
+
+        // --- STREAMING_CHUNK:Metronome and Utilities... ---
+        // --- METRONOME ---
+        let audioCtx;
+        let metronomeInterval;
+        let metronomePlaying = false;
+        let beatCount = 0;
+
+        function playClick(isHigh) {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            
+            osc.frequency.value = isHigh ? 880 : 440; // High pitch for 1st beat
+            osc.type = "sine";
+            
+            gain.gain.setValueAtTime(1, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.1);
+            
+            osc.start(audioCtx.currentTime);
+            osc.stop(audioCtx.currentTime + 0.1);
+        }
+
+        function toggleMetronome() {
+            if (metronomePlaying) {
+                stopMetronome();
+            } else {
+                startMetronome();
+            }
+        }
+
+        function startMetronome() {
+            if (state.bpm < 50 || state.bpm > 200) return;
+            const msPerBeat = 60000 / state.bpm;
+            
+            metronomePlaying = true;
+            DOM.btnPlayMetronome.innerHTML = "⏸️";
+            DOM.btnPlayMetronome.classList.replace('bg-purple-600', 'bg-pink-600');
+            
+            beatCount = 0;
+            playClick(true); // First beat immediate
+            beatCount++;
+
+            metronomeInterval = setInterval(() => {
+                playClick(beatCount % 8 === 0); // High pitch every 1 count (1 of 8)
+                beatCount++;
+                if (beatCount >= 8) beatCount = 0;
+            }, msPerBeat);
+        }
+
+        function stopMetronome() {
+            metronomePlaying = false;
+            clearInterval(metronomeInterval);
+            DOM.btnPlayMetronome.innerHTML = "▶️";
+            DOM.btnPlayMetronome.classList.replace('bg-pink-600', 'bg-purple-600');
+            beatCount = 0;
+        }
+
+        // --- EXPORT / IMPORT ---
+        function exportJSON() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state, null, 2));
+            const dlAnchorElem = document.createElement('a');
+            dlAnchorElem.setAttribute("href", dataStr);
+            dlAnchorElem.setAttribute("download", `Koreografi_${state.title.replace(/\s+/g, '_')}.json`);
+            dlAnchorElem.click();
+            showAlert("Koreografi dosyası indirildi.");
+        }
+
+        function importJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (parsed && parsed.groups && Array.isArray(parsed.groups)) {
+                        state = migrateData(parsed);
+                        
+                        // Validasyon ve eksikleri tamamlama
+                        state.groups.forEach(g => {
+                            if (!g.id) g.id = generateId();
+                            if (!g.tracks) g.tracks = [];
+                        });
+
+                        state.activeId = state.groups.length > 0 ? state.groups[0].id : null;
+                        saveData();
+                        
+                        DOM.globalTitle.value = state.title || "";
+                        DOM.bpmSlider.value = state.bpm || 100;
+                        DOM.bpmDisplay.innerText = (state.bpm || 100) + " BPM";
+
+                        renderSidebar();
+                        renderEditor();
+                        showAlert("Koreografi başarıyla yüklendi!");
+                    } else {
+                        showAlert("Geçersiz dosya formatı.");
+                    }
+                } catch (err) {
+                    console.error(err);
+                    showAlert("Dosya okunurken bir hata oluştu.");
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = ''; // reset input
+        }
+
+        // Start App
+        init();
+
+    </script>
+</body>
+</html>
