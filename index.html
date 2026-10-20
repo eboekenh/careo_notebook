@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dance Notes - Koreografi Defteri</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         body {
@@ -62,8 +63,11 @@
         </div>
         
         <div class="flex gap-2 w-full sm:w-auto">
+            <button onclick="exportPDF()" class="flex-1 sm:flex-none px-4 py-2 bg-pink-600 hover:bg-pink-500 text-sm font-medium rounded-lg border border-pink-500 transition-colors flex items-center justify-center gap-2 shadow-lg shadow-pink-600/30 text-white">
+                <span>📄</span> PDF İndir
+            </button>
             <button onclick="exportJSON()" class="flex-1 sm:flex-none px-4 py-2 bg-slate-800 hover:bg-slate-700 text-sm font-medium rounded-lg border border-slate-700 transition-colors flex items-center justify-center gap-2">
-                <span>⬇️</span> İndir
+                <span>⬇️</span> JSON Yedek
             </button>
             <label class="flex-1 sm:flex-none px-4 py-2 bg-slate-800 hover:bg-slate-700 text-sm font-medium rounded-lg border border-slate-700 transition-colors cursor-pointer flex items-center justify-center gap-2">
                 <span>⬆️</span> Yükle
@@ -635,7 +639,94 @@
             beatCount = 0;
         }
 
-        // --- EXPORT / IMPORT ---
+        // --- EXPORT PDF ---
+        function exportPDF() {
+            showAlert("PDF hazırlanıyor, lütfen bekleyin...");
+            
+            // Geçici bir HTML yapısı oluştur (Sadece PDF için açık tema kart tasarımı)
+            const container = document.createElement('div');
+            container.style.padding = '30px';
+            container.style.fontFamily = "'Inter', sans-serif";
+            container.style.color = '#0f172a';
+            container.style.backgroundColor = '#ffffff';
+            
+            let html = `
+                <div style="text-align: center; margin-bottom: 30px;">
+                    <h1 style="font-size: 26px; font-weight: 800; color: #1e293b; margin: 0;">${state.title || 'İsimsiz Koreografi'}</h1>
+                    <p style="color: #64748b; font-size: 14px; margin-top: 5px;">${state.bpm} BPM | Çıktı Tarihi: ${new Date().toLocaleDateString('tr-TR')}</p>
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 20px;">
+            `;
+            
+            // Sekizlikleri (Grupları) kart olarak ekle
+            state.groups.forEach((group, index) => {
+                html += `
+                    <div style="border: 2px solid #e2e8f0; border-radius: 12px; padding: 20px; background: #f8fafc; page-break-inside: avoid;">
+                        <h2 style="font-size: 18px; font-weight: 700; color: #334155; margin-top: 0; margin-bottom: 10px; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px;">
+                            <span style="color: #ec4899;">${index + 1}.</span> ${group.name || 'İsimsiz Sekizlik'}
+                        </h2>
+                        ${group.notes ? `<p style="font-size: 13px; color: #475569; font-style: italic; margin-bottom: 15px; padding: 10px; background: #f1f5f9; border-radius: 6px; border-left: 3px solid #ec4899;">📝 <strong>Not:</strong> ${group.notes}</p>` : ''}
+                        
+                        <div style="display: flex; flex-direction: column; gap: 12px;">
+                `;
+                
+                if (group.tracks && group.tracks.length > 0) {
+                    group.tracks.forEach(track => {
+                        html += `
+                            <div>
+                                <h3 style="font-size: 14px; font-weight: 600; color: #475569; margin-top: 0; margin-bottom: 6px;">
+                                    ${track.icon} ${track.name}
+                                </h3>
+                                <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;">
+                        `;
+                        
+                        const labels = ['1-2', '3-4', '5-6', '7-8'];
+                        track.moves.forEach((move, i) => {
+                            html += `
+                                    <div style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; overflow: hidden;">
+                                        <div style="background: #e2e8f0; color: #475569; font-size: 11px; font-weight: 700; text-align: center; padding: 3px;">${labels[i]}</div>
+                                        <div style="padding: 6px; font-size: 12px; color: #0f172a; min-height: 40px; word-wrap: break-word;">${move || '<span style="color: #94a3b8; font-style: italic;">(Boş)</span>'}</div>
+                                    </div>
+                            `;
+                        });
+                        
+                        html += `
+                                </div>
+                            </div>
+                        `;
+                    });
+                } else {
+                     html += `<p style="font-size: 13px; color: #94a3b8; font-style: italic;">Vücut bölgesi eklenmemiş.</p>`;
+                }
+                
+                html += `
+                        </div>
+                    </div>
+                `;
+            });
+            
+            html += `</div>`;
+            container.innerHTML = html;
+            
+            // html2pdf ayarları
+            const opt = {
+                margin:       [10, 10, 10, 10], // Üst, Sol, Alt, Sağ kenar boşlukları
+                filename:     `Koreografi_${state.title.replace(/\s+/g, '_')}.pdf`,
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2, useCORS: true, letterRendering: true },
+                jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+            
+            // PDF'i oluştur ve indir
+            html2pdf().set(opt).from(container).save().then(() => {
+                showAlert("PDF başarıyla indirildi!");
+            }).catch(err => {
+                console.error("PDF oluşturma hatası:", err);
+                showAlert("PDF oluşturulurken bir hata oluştu.");
+            });
+        }
+
+        // --- EXPORT / IMPORT JSON ---
         function exportJSON() {
             const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state, null, 2));
             const dlAnchorElem = document.createElement('a');
