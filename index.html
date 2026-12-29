@@ -48,6 +48,11 @@
             transition: all 0.2s ease-in-out;
         }
     </style>
+    <style>
+        .lang-switch { display: inline-flex; flex-shrink: 0; border: 1px solid #475569; border-radius: 8px; overflow: hidden; background: #1e293b; }
+        .lang-switch button { padding: 6px 12px; font-size: 12px; font-weight: 700; border: 0; background: none; color: #e2e8f0; cursor: pointer; }
+        .lang-switch button[aria-pressed="true"] { background: #be185d; color: #fff; }
+    </style>
 </head>
 <body class="min-h-screen flex flex-col antialiased">
 
@@ -62,7 +67,8 @@
             </div>
         </div>
         
-        <div class="flex gap-2 w-full sm:w-auto">
+        <div class="flex flex-wrap items-center justify-center gap-2 w-full sm:w-auto">
+            <div class="lang-switch" role="group" aria-label="Language"><button type="button" data-lang="tr">TR</button><button type="button" data-lang="de">DE</button></div>
             <button onclick="exportPDF()" class="flex-1 sm:flex-none px-4 py-2 bg-pink-600 hover:bg-pink-500 text-sm font-medium rounded-lg border border-pink-500 transition-colors flex items-center justify-center gap-2 shadow-lg shadow-pink-600/30 text-white">
                 <span>📄</span> PDF İndir
             </button>
@@ -192,6 +198,154 @@
     </div>
 
     <script>
+        // --- Interface language ---
+        // The Turkish text on the page is the key. Text without an entry stays
+        // as it is, so German examples and the learner's own input never change.
+        const LANG_KEY = 'dance_notes_lang';
+        const BASE_LANG = 'tr';
+        const TRANSLATIONS = {
+            de: {
+                "Dance Notes - Koreografi Defteri": "Dance Notes: Heft für Choreografien",
+                "Koreografi Defterim": "Mein Choreografieheft",
+                "PDF İndir": "Als PDF",
+                "JSON Yedek": "Sichern",
+                "Yükle": "Laden",
+                "Koreografi Adı": "Name der Choreografie",
+                "Örn: Yıl Sonu Gösterisi": "z. B. Jahresaufführung",
+                "🥁 Metronom": "🥁 Metronom",
+                "Sekizlikler (8'likler)": "Achter",
+                "Yeni Sekizlik Ekle": "Neuer Achter",
+                "Şu an Düzenlenen": "Wird gerade bearbeitet",
+                "Sekizlik Adı (Örn: Nakarat Girişi)": "Name des Achters (z. B. Beginn Refrain)",
+                "🧹 Temizle": "🧹 Leeren",
+                "Yeni Vücut Bölgesi Ekle (Kafa, Omuz vb.)": "Körperteil hinzufügen (Kopf, Schultern ...)",
+                "Ekstra Notlar": "Notizen",
+                "Dönüşlere dikkat edilecek, sahne ortasına geçilecek vs...": "z. B. auf die Drehungen achten, zur Bühnenmitte gehen ...",
+                "Henüz Bir Sekizlik Seçilmedi": "Noch kein Achter ausgewählt",
+                "Sol menüden bir sekizlik seçin veya yeni bir tane oluşturarak koreografinizi yazmaya başlayın.": "Wähle links einen Achter aus oder lege einen neuen an, um deine Choreografie aufzuschreiben.",
+                "Yeni Vücut Bölgesi Ekle": "Körperteil hinzufügen",
+                "Emoji Seç": "Emoji wählen",
+                "Örn: Omuzlar, Kafa, Boyun": "z. B. Schultern, Kopf, Nacken",
+                "İptal": "Abbrechen",
+                "Ekle": "Hinzufügen",
+                "Mesaj": "Nachricht",
+                "Kollar": "Arme",
+                "Kalça": "Hüfte",
+                "Ayaklar": "Füße",
+                "Yeni Koreografi": "Neue Choreografie",
+                "1. Sekizlik (Giriş)": "1. Achter (Intro)",
+                "İsimsiz": "Ohne Namen",
+                "İsimsiz Koreografi": "Choreografie ohne Namen",
+                "İsimsiz Sekizlik": "Achter ohne Namen",
+                "Bölgeyi Sil": "Löschen",
+                "Sayım": "Zählzeit",
+                "Hareket yaz...": "Bewegung ...",
+                "Yeni sekizlik eklendi.": "Neuer Achter hinzugefügt.",
+                "En az bir sekizlik bulunmalıdır!": "Mindestens ein Achter muss bleiben!",
+                "Sekizlik silindi.": "Achter gelöscht.",
+                "Bölge silindi.": "Körperteil gelöscht.",
+                "Lütfen bir bölge adı girin!": "Bitte gib einen Namen für den Körperteil ein!",
+                "Sekizlik içeriği temizlendi.": "Der Achter ist jetzt leer.",
+                "PDF hazırlanıyor, lütfen bekleyin...": "Das PDF wird erstellt, bitte warte kurz ...",
+                "PDF başarıyla indirildi!": "PDF heruntergeladen!",
+                "PDF oluşturulurken bir hata oluştu.": "Das PDF konnte nicht erstellt werden.",
+                "Not:": "Notiz:",
+                "(Boş)": "(leer)",
+                "Vücut bölgesi eklenmemiş.": "Noch kein Körperteil hinzugefügt.",
+                "Koreografi dosyası indirildi.": "Die Datei mit der Choreografie wurde heruntergeladen.",
+                "Koreografi başarıyla yüklendi!": "Choreografie geladen!",
+                "Geçersiz dosya formatı.": "Dieses Dateiformat wird nicht unterstützt.",
+                "Dosya okunurken bir hata oluştu.": "Die Datei konnte nicht gelesen werden.",
+                "Koreografi": "Choreografie",
+            },
+        };
+        // For text with numbers or names in it. "$1" is copied, "{1}" is translated.
+        const PATTERNS = {
+            de: [
+                [/^(\d+) bölüm$/, "$1 Teile"],
+                [/^(\d+)\. Sekizlik$/, "$1. Achter"],
+                [/^(.+) bölgesi eklendi\.$/, "{1} hinzugefügt."],
+                [/^(\d+) BPM \| Çıktı Tarihi: (.+)$/, "$1 BPM | Stand: $2"],
+            ],
+        };
+        const sourceText = new WeakMap();
+        const shownText = new WeakMap();
+        const ATTRIBUTES = ['placeholder', 'title', 'aria-label'];
+        const attributes = new WeakMap();
+        let uiLang = BASE_LANG;
+
+        function translate(text) {
+            const key = text.trim().replace(/\s+/g, ' ');
+            if (uiLang === BASE_LANG || !key) return text;
+            let result = TRANSLATIONS[uiLang][key];
+            if (result === undefined) {
+                const rule = PATTERNS[uiLang].find(([pattern]) => pattern.test(key));
+                if (!rule) return text;
+                const groups = key.match(rule[0]);
+                result = rule[1].replace(/\$(\d)/g, (_, n) => groups[n]).replace(/\{(\d)\}/g, (_, n) => translate(groups[n]));
+            }
+            const lead = /^[.,:)]/.test(result) ? '' : text.match(/^\s*/)[0];
+            return lead + result + text.match(/\s*$/)[0];
+        }
+
+        function translateText(node) {
+            if (['SCRIPT', 'STYLE', 'TEXTAREA'].includes(node.parentNode?.nodeName)) return;
+            // Text that the app changed itself becomes the new source.
+            if (node.nodeValue !== shownText.get(node)) sourceText.set(node, node.nodeValue);
+            const text = translate(sourceText.get(node));
+            shownText.set(node, text);
+            if (node.nodeValue !== text) node.nodeValue = text;
+        }
+
+        function translateAttributes(element) {
+            const known = attributes.get(element) || {};
+            attributes.set(element, known);
+            for (const name of ATTRIBUTES) {
+                const current = element.getAttribute(name);
+                if (current === null) continue;
+                if (current !== known[name]?.shown) known[name] = { source: current };
+                known[name].shown = translate(known[name].source);
+                if (current !== known[name].shown) element.setAttribute(name, known[name].shown);
+            }
+        }
+
+        function translateTree(root) {
+            if (root.nodeType === Node.TEXT_NODE) return translateText(root);
+            if (root.nodeType !== Node.ELEMENT_NODE) return;
+            translateAttributes(root);
+            root.querySelectorAll('[placeholder], [title], [aria-label]').forEach(translateAttributes);
+            const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+            while (walker.nextNode()) translateText(walker.currentNode);
+        }
+
+        const pageTitle = document.title;
+        function setLanguage(lang) {
+            uiLang = lang;
+            try { localStorage.setItem(LANG_KEY, lang); } catch (e) { /* storage blocked */ }
+            document.documentElement.lang = lang;
+            document.title = translate(pageTitle);
+            document.querySelectorAll('.lang-switch button').forEach(button => {
+                button.setAttribute('aria-pressed', String(button.dataset.lang === lang));
+            });
+            translateTree(document.body);
+        }
+
+        function initLanguage() {
+            let saved = null;
+            try { saved = localStorage.getItem(LANG_KEY); } catch (e) { /* storage blocked */ }
+            const known = [BASE_LANG, ...Object.keys(TRANSLATIONS)];
+            const browser = navigator.language.slice(0, 2).toLowerCase();
+            document.querySelectorAll('.lang-switch button').forEach(button => {
+                button.addEventListener('click', () => setLanguage(button.dataset.lang));
+            });
+            setLanguage([saved, browser, 'de'].find(lang => known.includes(lang)));
+            new MutationObserver(changes => changes.forEach(change => {
+                if (change.type === 'characterData') translateText(change.target);
+                else if (change.type === 'attributes') translateAttributes(change.target);
+                else change.addedNodes.forEach(translateTree);
+            })).observe(document.body, { childList: true, characterData: true, subtree: true, attributeFilter: ATTRIBUTES });
+        }
+
         // --- DATA STRUCTURE & STATE ---
         const generateId = () => Math.random().toString(36).substr(2, 9);
         
@@ -199,9 +353,9 @@
             id: generateId(),
             name: name,
             tracks: [
-                { id: generateId(), name: "Kollar", icon: "🙆‍♀️", moves: ["", "", "", ""] },
-                { id: generateId(), name: "Kalça", icon: "💃", moves: ["", "", "", ""] },
-                { id: generateId(), name: "Ayaklar", icon: "🦶", moves: ["", "", "", ""] }
+                { id: generateId(), name: translate("Kollar"), icon: "🙆‍♀️", moves: ["", "", "", ""] },
+                { id: generateId(), name: translate("Kalça"), icon: "💃", moves: ["", "", "", ""] },
+                { id: generateId(), name: translate("Ayaklar"), icon: "🦶", moves: ["", "", "", ""] }
             ],
             notes: ""
         });
@@ -251,6 +405,8 @@
 
         // --- INITIALIZATION ---
         function init() {
+            initLanguage();
+
             // Load from local storage if exists
             const saved = localStorage.getItem('danceNotesV1');
             if (saved) {
@@ -260,6 +416,10 @@
                         state = migrateData(parsed);
                     }
                 } catch(e) { console.error("Kayıt okunamadı", e); }
+            } else {
+                // A new notebook starts in the language of the page.
+                state.title = translate(state.title);
+                state.groups = [createEmptyGroup(translate(state.groups[0].name))];
             }
 
             // Set first item active if nothing is active
@@ -303,7 +463,6 @@
             }, 3000);
         }
 
-        // --- STREAMING_CHUNK:Sidebar rendering and array manipulation logic... ---
         // --- SIDEBAR RENDERING ---
         function renderSidebar() {
             DOM.totalCount.innerText = `${state.groups.length} bölüm`;
@@ -366,7 +525,7 @@
 
         function addNewGroup() {
             const num = state.groups.length + 1;
-            const newGroup = createEmptyGroup(`${num}. Sekizlik`);
+            const newGroup = createEmptyGroup(translate(`${num}. Sekizlik`));
             state.groups.push(newGroup);
             state.activeId = newGroup.id;
             saveData();
@@ -397,8 +556,6 @@
                 return;
             }
             
-            // Native confirm logic replaced by simple overlay/message, but confirm is cleaner for quick validation without over-engineering modal. 
-            // Since rules say NO confirm(), I will do direct deletion with a notification. It's a notebook, they can re-add.
             
             const deletedId = state.groups[index].id;
             state.groups.splice(index, 1);
@@ -413,7 +570,6 @@
             showAlert("Sekizlik silindi.");
         }
 
-        // --- STREAMING_CHUNK:Editor rendering and input handling... ---
         // --- EDITOR RENDERING ---
         function renderEditor() {
             const activeGroup = state.groups.find(g => g.id === state.activeId);
@@ -573,7 +729,6 @@
             }
         }
 
-        // --- STREAMING_CHUNK:Metronome and Utilities... ---
         // --- METRONOME ---
         let audioCtx;
         let metronomeInterval;
@@ -653,7 +808,7 @@
             let html = `
                 <div style="text-align: center; margin-bottom: 30px;">
                     <h1 style="font-size: 26px; font-weight: 800; color: #1e293b; margin: 0;">${state.title || 'İsimsiz Koreografi'}</h1>
-                    <p style="color: #64748b; font-size: 14px; margin-top: 5px;">${state.bpm} BPM | Çıktı Tarihi: ${new Date().toLocaleDateString('tr-TR')}</p>
+                    <p style="color: #64748b; font-size: 14px; margin-top: 5px;">${state.bpm} BPM | Çıktı Tarihi: ${new Date().toLocaleDateString(uiLang === 'tr' ? 'tr-TR' : 'de-DE')}</p>
                 </div>
                 <div style="display: flex; flex-direction: column; gap: 20px;">
             `;
@@ -707,11 +862,12 @@
             
             html += `</div>`;
             container.innerHTML = html;
+            translateTree(container);
             
             // html2pdf ayarları
             const opt = {
                 margin:       [10, 10, 10, 10], // Üst, Sol, Alt, Sağ kenar boşlukları
-                filename:     `Koreografi_${state.title.replace(/\s+/g, '_')}.pdf`,
+                filename:     `${translate('Koreografi')}_${state.title.replace(/\s+/g, '_')}.pdf`,
                 image:        { type: 'jpeg', quality: 0.98 },
                 html2canvas:  { scale: 2, useCORS: true, letterRendering: true },
                 jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
@@ -731,7 +887,7 @@
             const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state, null, 2));
             const dlAnchorElem = document.createElement('a');
             dlAnchorElem.setAttribute("href", dataStr);
-            dlAnchorElem.setAttribute("download", `Koreografi_${state.title.replace(/\s+/g, '_')}.json`);
+            dlAnchorElem.setAttribute("download", `${translate('Koreografi')}_${state.title.replace(/\s+/g, '_')}.json`);
             dlAnchorElem.click();
             showAlert("Koreografi dosyası indirildi.");
         }
